@@ -1,0 +1,15 @@
+# soukromé klíče a pomocné soubory CA - nikdy do repozitáře
+*.key
+*.pem
+*.p12
+*.srl
+*.csr
+
+# certifikáty se generují na VM, ne v repu
+certs/*.crt
+
+# systémové soubory
+Thumbs.db
+desktop.ini
+.DS_Store
+.vscode/
