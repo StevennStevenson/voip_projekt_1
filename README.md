@@ -61,7 +61,8 @@ Podrobný postup: `docs/mereni-postup.md`, skutečně provedené kroky: `docs/de
 
 - [x] Asterisk, SRTP (GCM v buildu), G.729 na A i B
 - [x] Certifikáty (CA, A, B)
-- [ ] Konfigurace pjsip / dialplan, test TLS verzí
+- [x] Konfigurace pjsip / dialplan, logger, kontrola TLS verzí (5061 jen 1.2, 5062 jen 1.3)
+- [ ] GCM: nabízí se až jako druhá suite, nejde vynutit konfigurací (viz `docs/denik-nastaveni.md`)
 - [ ] Měření variant
 - [ ] Výsledky v dokumentaci, demo video
 
