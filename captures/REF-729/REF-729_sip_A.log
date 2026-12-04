@@ -1,0 +1,12 @@
+INVITE sip:100@b.lab.test:5062 SIP/2.0
+m=audio 18576 RTP/AVP 18 101
+a=rtpmap:18 G729/8000
+a=rtpmap:101 telephone-event/8000
+a=ptime:20
+SIP/2.0 100 Trying
+SIP/2.0 200 OK
+m=audio 10194 RTP/AVP 18 101
+a=rtpmap:18 G729/8000
+a=rtpmap:101 telephone-event/8000
+a=ptime:20
+SIP/2.0 200 OK

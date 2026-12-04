@@ -1,0 +1,9 @@
+
+                                             ...........Receive......... .........Transmit..........
+ BridgeId ChannelId ........ UpTime.. Codec.   Count    Lost Pct  Jitter   Count    Lost Pct  Jitter RTT....
+ ===========================================================================================================
+
+          to-b-tls13-0000000 00:00:29 ulaw     1430       0    0   0.000   1431       0    0   0.001   0.002
+
+Objects found: 1
+

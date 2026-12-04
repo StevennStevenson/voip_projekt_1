@@ -1,0 +1,15 @@
+INVITE sip:100@b.lab.test:5062 SIP/2.0
+m=audio 17156 RTP/SAVP 18 101
+a=crypto:1 AES_CM_128_HMAC_SHA1_32 inline:RNGm8on251a6xaXvkskCSoe4OX+jrtdbGRH68Iu2
+a=crypto:2 AEAD_AES_128_GCM inline:e9JXc0tVNK0ALu/98iAYOMeZEM8J2xGY/i0m/Q==
+a=rtpmap:18 G729/8000
+a=rtpmap:101 telephone-event/8000
+a=ptime:20
+SIP/2.0 100 Trying
+SIP/2.0 200 OK
+m=audio 13762 RTP/SAVP 18 101
+a=crypto:1 AES_CM_128_HMAC_SHA1_32 inline:PznUp5wSd8FqeSl4ieKocjNINbZuo0zs3kCAVt0K
+a=rtpmap:18 G729/8000
+a=rtpmap:101 telephone-event/8000
+a=ptime:20
+SIP/2.0 200 OK

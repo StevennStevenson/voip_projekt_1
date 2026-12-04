@@ -1,0 +1,9 @@
+
+                                             ...........Receive......... .........Transmit..........
+ BridgeId ChannelId ........ UpTime.. Codec.   Count    Lost Pct  Jitter   Count    Lost Pct  Jitter RTT....
+ ===========================================================================================================
+
+          from-a-00000000    00:00:26 g729     1336       0    0   0.001   1335       0    0   0.001   0.002
+
+Objects found: 1
+

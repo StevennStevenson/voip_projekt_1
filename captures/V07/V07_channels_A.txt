@@ -1,0 +1,5 @@
+Channel                                                                          Context                  Extension                Prio State   Application  Data                      CallerID        Duration Accountcode PeerAccount BridgeID            
+PJSIP/to-b-tls13-00000000                                                        internal                 test                        3 Up      Milliwatt    (Empty)                                   00:00:38                                             
+1 active channel
+1 active call
+1 call processed
