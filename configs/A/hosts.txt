@@ -1,0 +1,4 @@
+127.0.0.1 localhost
+127.0.1.1 PCa
+192.168.56.10 a.lab.test
+192.168.56.11 b.lab.test

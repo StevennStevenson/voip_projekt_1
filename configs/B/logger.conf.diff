@@ -1,0 +1,6 @@
+94a95
+> full => notice,warning,error,verbose,debug
+174c175
+< console => notice,warning,error
+---
+> console => notice,warning,error,verbose
