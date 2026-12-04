@@ -13,3 +13,14 @@ Thumbs.db
 desktop.ini
 .DS_Store
 .vscode/
+
+# pracovní a duplicitní soubory, mimo odevzdání
+.claude/
+asterisk-tls-srtp/
+overeni/
+captures/overeni/
+captures/VOIP_screenshots/
+captures/Zadn_projektu.md
+/navod-rucni-mereni.md
+/denik-nastaveni.md
+/shrnuti-konverzace-laborator.md

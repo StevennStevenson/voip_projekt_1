@@ -3,9 +3,11 @@
 Téma: trunk mezi dvěma ústřednami Asterisk, šifrovaná signalizace (TLS 1.2 / 1.3) a média (SRTP).
 Porovnávají se kombinace verze TLS × SRTP crypto suite × kodek (G.711 / G.729).
 
-Přidělená varianta: **V__** (?)
+Autoři: Štěpán Šimeček (SIM0445), Václav Jáchym (JAC0039)
 
-Webová dokumentace:
+Přidělená varianta: **V__** (doplnit). Hlavní a předváděná varianta: **V07** (TLS 1.3, `AES_CM_128_HMAC_SHA1_80`, G.711).
+
+Webová dokumentace: https://stevennstevenson.github.io/voip_projekt_1/ (zdroj `docs/index.html`)
 
 ## Laboratoř
 
@@ -37,12 +39,11 @@ Kodek = `allow=` v endpointu, suite `_32` = `srtp_tag_32=yes`. Mění se vždy n
 ## Struktura
 
 ```
-configs/A/      pjsip.conf, extensions.conf pro uzel A
-configs/B/      pjsip.conf, extensions.conf pro uzel B
-configs/common/ logger.conf (výřez)
+configs/A/      pjsip.conf, extensions.conf, logger.conf.diff, rtp.conf, hosts, verze SW (uzel A)
+configs/B/      totéž pro uzel B
 certs/          postup generování certifikátů (bez klíčů a certifikátů)
-captures/       Vxx.pcap, výřezy logů, CDR, channelstats
-docs/           webová dokumentace, deník nastavení, postup měření
+captures/       měření: Vxx/ a REF-*/ (pcap, SIP log, CDR, channelstats), handshake/
+docs/           webová dokumentace (index.html, img/, video/), postup měření, deník, návod
 ```
 
 ## Nasazení (stručně)
@@ -55,15 +56,16 @@ docs/           webová dokumentace, deník nastavení, postup měření
 6. Test verze TLS z A: `openssl s_client -connect b.lab.test:5061 -tls1_2 -CAfile /etc/asterisk/keys/ca.crt`.
 7. Hovor z A: `channel originate PJSIP/100@to-b-tls13 extension test@internal`.
 
-Podrobný postup: `docs/mereni-postup.md`, skutečně provedené kroky: `docs/denik-nastaveni.md`.
+Podrobný postup: `docs/mereni-postup.md`, skutečně provedené kroky: `docs/denik-nastaveni.md`, měření krok za krokem: `docs/navod-rucni-mereni.md`.
 
 ## Stav
 
 - [x] Asterisk, SRTP (GCM v buildu), G.729 na A i B
 - [x] Certifikáty (CA, A, B)
 - [x] Konfigurace pjsip / dialplan, logger, kontrola TLS verzí (5061 jen 1.2, 5062 jen 1.3)
-- [ ] GCM: nabízí se až jako druhá suite, nejde vynutit konfigurací (viz `docs/denik-nastaveni.md`)
-- [ ] Měření variant
-- [ ] Výsledky v dokumentaci, demo video
+- [x] Měření V01, V07, V08, V09, V10, REF-711, REF-729, handshake 5× TLS 1.2 a 5× TLS 1.3
+- [x] Webová dokumentace s výsledky, demo video (`docs/video/demo-V07.mp4`)
+- [ ] GCM (V05, V06, V11, V12): Asterisk ho nabízí až jako druhou suite, konfigurací nejde upřednostnit (zjištění)
+- [ ] Doplnit přidělenou variantu
 
 Soukromé klíče (`*.key`) nejsou v repozitáři.
