@@ -1,0 +1,743 @@
+<!DOCTYPE html>
+<html lang="cs">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Asterisk trunk s TLS a SRTP – projektová dokumentace</title>
+<style>
+  :root {
+    --bg: #fbfbfa; --fg: #1d1f21; --muted: #5b6066; --line: #dcdfe3;
+    --accent: #2457a6; --code: #f1f3f5; --ok: #1f7a3f; --warn: #9a5b00;
+  }
+  * { box-sizing: border-box; }
+  html { scroll-behavior: smooth; }
+  body { margin: 0; background: var(--bg); color: var(--fg);
+    font: 16px/1.6 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; }
+  header { background: #1d2a3a; color: #fff; padding: 2.5rem 1.25rem 2rem; }
+  header .wrap { max-width: 1040px; margin: 0 auto; }
+  header h1 { margin: 0 0 .4rem; font-size: 2rem; line-height: 1.25; }
+  header p { margin: .2rem 0; color: #c9d3df; }
+  .layout { max-width: 1040px; margin: 0 auto; padding: 0 1.25rem; display: grid;
+    grid-template-columns: 220px minmax(0, 1fr); gap: 2.5rem; }
+  nav { position: sticky; top: 0; align-self: start; padding: 1.5rem 0; font-size: .9rem; max-height: 100vh; overflow: auto; }
+  nav ol { padding-left: 1.7rem; margin: 0; }
+  nav li { margin: .25rem 0; }
+  nav a { color: var(--muted); text-decoration: none; }
+  nav a:hover { color: var(--accent); }
+  main { padding: 1.5rem 0 4rem; min-width: 0; }
+  h2 { margin-top: 2.8rem; padding-top: .5rem; border-top: 1px solid var(--line); font-size: 1.5rem; }
+  h3 { margin-top: 1.8rem; font-size: 1.15rem; }
+  a { color: var(--accent); }
+  code, pre { font-family: ui-monospace, "Cascadia Code", Consolas, monospace; font-size: .88em; }
+  code { background: var(--code); padding: .08em .3em; border-radius: 3px; }
+  pre { background: var(--code); padding: .9rem 1rem; border-radius: 6px; overflow-x: auto; line-height: 1.45; }
+  pre code { background: none; padding: 0; }
+  table { border-collapse: collapse; width: 100%; margin: 1rem 0; font-size: .9rem; display: block; overflow-x: auto; }
+  th, td { border: 1px solid var(--line); padding: .4rem .55rem; text-align: left; vertical-align: top; }
+  th { background: #eef1f4; }
+  td.n, th.n { text-align: right; font-variant-numeric: tabular-nums; }
+  tr.demo td { background: #eef4ff; }
+  .note { border-left: 4px solid var(--accent); background: #eef4ff; padding: .7rem 1rem; margin: 1rem 0; border-radius: 0 6px 6px 0; }
+  .warn { border-left-color: var(--warn); background: #fff6e6; }
+  .ok { color: var(--ok); font-weight: 600; }
+  figure { margin: 1.2rem 0; }
+  figure img { max-width: 100%; border: 1px solid var(--line); border-radius: 4px; }
+  figure img { cursor: zoom-in; }
+  #lightbox { position: fixed; inset: 0; background: rgba(0,0,0,.85); display: none;
+    align-items: center; justify-content: center; flex-direction: column; padding: 2rem; z-index: 100; cursor: zoom-out; }
+  #lightbox.open { display: flex; }
+  #lightbox img { max-width: 96vw; max-height: 88vh; border: 0; background: #fff; }
+  #lightbox p { color: #ddd; font-size: .9rem; margin: .6rem 0 0; text-align: center; }
+  figcaption { font-size: .85rem; color: var(--muted); margin-top: .3rem; }
+  .grid2 { display: grid; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); gap: 1rem; }
+  .topo { width: 100%; max-width: 760px; height: auto; display: block; margin: 1rem 0; }
+  .refs li { margin: .35rem 0; }
+  footer { border-top: 1px solid var(--line); color: var(--muted); font-size: .85rem; padding: 1.5rem 1.25rem; text-align: center; }
+  @media (max-width: 820px) { .layout { grid-template-columns: 1fr; } nav { position: static; max-height: none; } }
+</style>
+</head>
+<body>
+
+<header>
+  <div class="wrap">
+    <h1>Asterisk trunk s TLS a SRTP</h1>
+    <p>Verze TLS (1.2 / 1.3) × SRTP crypto suite × kodek (G.711 / G.729)</p>
+    <p>Semestrální projekt · Štěpán Šimeček (SIM0445), Václav Jáchym (JAC0039) · prosinec 2026</p>
+  </div>
+</header>
+
+<div class="layout">
+<nav aria-label="Obsah">
+  <ol>
+    <li><a href="#uvod">Úvod</a></li>
+    <li><a href="#stav">Současný stav</a></li>
+    <li><a href="#varianta">Varianta a rozsah</a></li>
+    <li><a href="#lab">Laboratoř</a></li>
+    <li><a href="#konfigurace">Konfigurace</a></li>
+    <li><a href="#tls">Ověření verze TLS</a></li>
+    <li><a href="#postup">Postup měření</a></li>
+    <li><a href="#vysledky">Výsledky</a></li>
+    <li><a href="#v07">Důkazy V07 a video</a></li>
+    <li><a href="#zjisteni">Zjištění a omezení</a></li>
+    <li><a href="#nazor">Vlastní názor a přínos</a></li>
+    <li><a href="#zaver">Závěr</a></li>
+    <li><a href="#dukazy">Důkazový balíček</a></li>
+    <li><a href="#reference">Reference</a></li>
+  </ol>
+</nav>
+
+<main>
+
+<!-- ============================================================ -->
+<h2 id="uvod">1. Úvod</h2>
+<p>
+  SIP trunk propojuje dvě ústředny (PBX) tak, aby si mohly předávat hovory. Bez ochrany jde signalizace SIP
+  i hlasová data (RTP) po síti v čitelné podobě: kdokoli s přístupem k přenosové cestě vidí čísla a jména a z RTP lze hovor přímo přehrát.
+  Projekt řeší zabezpečený trunk mezi dvěma ústřednami <strong>Asterisk</strong>:
+</p>
+<ul>
+  <li><strong>signalizace</strong> SIP běží přes <strong>TLS</strong> (verze 1.2 nebo 1.3),</li>
+  <li><strong>média</strong> jsou šifrována protokolem <strong>SRTP</strong> (RFC 3711), klíče se vyměňují v SDP pomocí <strong>SDES</strong> (RFC 4568),</li>
+  <li>hlas je kódován <strong>G.711 μ-law</strong> (64 kbit/s) nebo <strong>G.729</strong> (8 kbit/s).</li>
+</ul>
+<p>
+  Cílem je ukázat, jak se jednotlivé parametry nastavují, a <strong>změřit</strong>, co každý z nich mění:
+  verze TLS ovlivňuje průběh a dobu navázání spojení, crypto suite SRTP velikost paketu (délka autentizačního tagu)
+  a kodek celkovou šířku pásma. Naměřené hodnoty jsou podloženy záznamy z laboratoře (pcap, logy, CDR), teoretická část vychází z RFC a veřejné dokumentace. Výsledky platí pro naši laboratoř (dvě VM ve VirtualBoxu, Asterisk 22.12), podmínky uvádíme u jednotlivých závěrů.
+</p>
+
+<!-- ============================================================ -->
+<h2 id="stav">2. Současný stav řešené problematiky</h2>
+
+<h3>2.1 Signalizace: TLS</h3>
+<p>
+  SIP přes TLS je definován v RFC 3261 (schéma <code>sips:</code>, port 5061). Doporučení BCP 195 (RFC 9325)
+  požaduje, aby implementace podporovaly TLS 1.2, a doporučuje podporu TLS 1.3, kterou mají při vyjednávání
+  upřednostnit. TLS 1.0 a 1.1 jsou zakázány (RFC 8996).
+</p>
+<table>
+  <thead><tr><th>Vlastnost</th><th>TLS 1.2 (RFC 5246)</th><th>TLS 1.3 (RFC 8446)</th></tr></thead>
+  <tbody>
+    <tr><td>Úplný handshake (bez obnovení relace)</td><td>2 round-tripy (2-RTT)</td><td>1 round-trip (1-RTT)</td></tr>
+    <tr><td>Výměna klíčů</td><td>RSA i (EC)DHE, forward secrecy volitelná</td><td>(EC)DHE povinně (výjimkou je obnovení relace jen s PSK), forward secrecy tedy při úplném handshaku vždy</td></tr>
+    <tr><td>Certifikát serveru na síti</td><td>čitelný</td><td>šifrovaný (po ServerHello)</td></tr>
+    <tr><td>Šifry</td><td>mnoho kombinací včetně slabších (CBC, výměna klíčů RSA), bezpečnost závisí na konfiguraci</td><td>5 AEAD sad (AES-GCM, ChaCha20-Poly1305, AES-CCM)</td></tr>
+    <tr><td>Identifikace verze v ServerHello</td><td><code>version 0x0303</code></td><td>rozšíření <code>supported_versions = 0x0304</code>, pole <code>version</code> zůstává 0x0303</td></tr>
+  </tbody>
+</table>
+<p>
+  TLS 1.3 posílá i fiktivní záznam <code>ChangeCipherSpec</code>, aby prošel staršími middleboxy
+  (<em>middlebox compatibility mode</em>, RFC 8446, příloha D.4). RFC 8446 bylo mezitím nahrazeno RFC 9846.
+</p>
+
+<h3>2.2 Média: SRTP a výměna klíčů</h3>
+<p>
+  SRTP (RFC 3711) šifruje payload RTP (AES v režimu čítače) a za paket připojuje autentizační tag (HMAC-SHA1).
+  Hlavička RTP zůstává čitelná: příjemce podle SSRC vybere kryptografický kontext a z pořadového čísla odvodí index paketu potřebný k dešifrování. Pro SDES jsou definovány tyto sady:
+</p>
+<table>
+  <thead><tr><th>Crypto suite</th><th>Šifra</th><th>Autentizace</th><th class="n">Tag SRTP</th><th>Definice</th></tr></thead>
+  <tbody>
+    <tr><td><code>AES_CM_128_HMAC_SHA1_80</code></td><td>AES-128-CM</td><td>HMAC-SHA1</td><td class="n">10 B</td><td>RFC 4568</td></tr>
+    <tr><td><code>AES_CM_128_HMAC_SHA1_32</code></td><td>AES-128-CM</td><td>HMAC-SHA1</td><td class="n">4 B</td><td>RFC 4568</td></tr>
+    <tr><td><code>AEAD_AES_128_GCM</code></td><td>AES-128-GCM</td><td>AEAD (součást šifry)</td><td class="n">16 B</td><td>RFC 7714</td></tr>
+  </tbody>
+</table>
+<p>
+  Klíče lze vyměnit třemi způsoby: <strong>SDES</strong> (klíč je v SDP v atributu <code>a=crypto … inline:</code>,
+  proto je bezpečný jen tehdy, je-li signalizace chráněna TLS a důvěřujeme všem SIP prvkům na cestě, protože TLS chrání jen jednotlivé úseky), <strong>DTLS-SRTP</strong> (RFC 5764, klíč se dohodne
+  handshakem DTLS přímo v mediální cestě) a ZRTP. WebRTC nabídku SDES výslovně zakazuje (RFC 8827, kap. 6.5).
+  Mezi ústřednami (PBX↔PBX, SIP trunky) se SDES nad TLS dál používá. Například výukový návod Asterisku (Secure Calling Tutorial)
+  nastavuje právě <code>media_encryption=sdes</code>.
+</p>
+
+<h3>2.3 Kodeky</h3>
+<table>
+  <thead><tr><th>Kodek</th><th>Norma</th><th class="n">Bitová rychlost</th><th class="n">Payload při ptime 20 ms</th><th>Payload type</th></tr></thead>
+  <tbody>
+    <tr><td>G.711 μ-law (PCMU)</td><td>ITU-T G.711</td><td class="n">64 kbit/s</td><td class="n">160 B</td><td>0 (statický, RFC 3551)</td></tr>
+    <tr><td>G.729</td><td>ITU-T G.729</td><td class="n">8 kbit/s</td><td class="n">20 B</td><td>18 (statický, RFC 3551)</td></tr>
+  </tbody>
+</table>
+<p>
+  Patenty na G.729 vypršely (viz oznámení na asterisk.org). Kodek ale není součástí zdrojového kódu Asterisku, je potřeba doplnit modul.
+  V laboratoři je to open-source knihovna <strong>bcg729</strong> s modulem <strong>asterisk-g72x</strong>.
+</p>
+
+<h3>2.4 Podpora v Asterisku</h3>
+<p>
+  Ovladač <code>res_pjsip</code> nastavuje TLS na úrovni <em>transportu</em> (<code>method=tlsv1_2 | tlsv1_3</code>,
+  <code>cipher</code>, <code>verify_server</code>), SRTP na úrovni <em>endpointu</em> (<code>media_encryption=sdes</code>,
+  <code>srtp_tag_32=yes</code>). Sada AES-GCM se zapíná při kompilaci (<code>-DENABLE_SRTP_AES_GCM</code>, viz
+  ASTERISK-26190). Volbu, která by vybrala jen GCM, jsme v nápovědě <code>res_pjsip</code> Asterisku 22.12 (<code>config show help res_pjsip</code>) nenašli.
+</p>
+
+<!-- ============================================================ -->
+<h2 id="varianta">3. Varianta a rozsah projektu</h2>
+<p>Zadání tématu zní: <em>Verze TLS (1.2 / 1.3) × SRTP crypto suite × kodek (G.711/G.729) – změřte režii pro vaši přidělenou kombinaci.</em> Tři parametry dávají 12 variant:</p>
+<table>
+  <thead><tr><th>TLS</th><th>SRTP suite</th><th>G.711</th><th>G.729</th></tr></thead>
+  <tbody>
+    <tr><td>1.2</td><td><code>AES_CM_128_HMAC_SHA1_80</code></td><td><strong>V01</strong> ✔</td><td>V02</td></tr>
+    <tr><td>1.2</td><td><code>AES_CM_128_HMAC_SHA1_32</code></td><td>V03</td><td>V04</td></tr>
+    <tr><td>1.2</td><td><code>AEAD_AES_128_GCM</code></td><td>V05 ✖</td><td>V06 ✖</td></tr>
+    <tr><td>1.3</td><td><code>AES_CM_128_HMAC_SHA1_80</code></td><td><strong>V07</strong> ✔ demo</td><td><strong>V08</strong> ✔</td></tr>
+    <tr><td>1.3</td><td><code>AES_CM_128_HMAC_SHA1_32</code></td><td><strong>V09</strong> ✔</td><td><strong>V10</strong> ✔</td></tr>
+    <tr><td>1.3</td><td><code>AEAD_AES_128_GCM</code></td><td>V11 ✖</td><td>V12 ✖</td></tr>
+  </tbody>
+</table>
+<p>✔ změřeno · ✖ v sestavě Asterisk ↔ Asterisk nelze GCM konfigurací upřednostnit (viz <a href="#gcm">zjištění GCM</a>)</p>
+
+<div class="note">
+  <strong>Proč reprezentativní sada:</strong> konkrétní přidělená varianta nebyla v době řešení známa. Proto je změřena
+  sada, ve které se každý parametr mění samostatně a zbytek zůstává stejný:
+  <ul>
+    <li><strong>verze TLS:</strong> V01 vs. V07 (liší se jen TLS, média stejná),</li>
+    <li><strong>délka tagu SRTP:</strong> REF-711 (bez SRTP) vs. V07 (<code>_80</code>) vs. V09 (<code>_32</code>),</li>
+    <li><strong>kodek:</strong> totéž pro G.729 (REF-729, V08, V10).</li>
+  </ul>
+  Hlavní a předváděná varianta je <strong>V07: TLS 1.3 + <code>AES_CM_128_HMAC_SHA1_80</code> + G.711</strong>.
+  Neměřené kombinace V02–V04 lze odhadnout: V01 a V07 ukazují, že verze TLS média nemění, takže by média měla odpovídat V08, V09 a V10. Jde o odhad, ne o měření.
+  Změřená režie je v kap. <a href="#vysledky">8.3 (média)</a>, 8.5 (signalizace) a 8.6 (celková režie V07).
+</div>
+
+<!-- ============================================================ -->
+<h2 id="lab">4. Laboratoř</h2>
+<svg class="topo" viewBox="0 0 760 230" role="img" aria-label="Topologie: uzel A a uzel B propojené host-only sítí">
+  <rect x="20" y="40" width="230" height="150" rx="8" fill="#eef4ff" stroke="#2457a6"/>
+  <text x="135" y="70" text-anchor="middle" font-size="17" font-weight="bold">Uzel A (PCa)</text>
+  <text x="135" y="95" text-anchor="middle" font-size="14">a.lab.test · 192.168.56.10</text>
+  <text x="135" y="120" text-anchor="middle" font-size="13">volající, originate</text>
+  <text x="135" y="142" text-anchor="middle" font-size="13">tcpdump (enp0s8)</text>
+  <text x="135" y="164" text-anchor="middle" font-size="13">Milliwatt 1004 Hz</text>
+  <rect x="510" y="40" width="230" height="150" rx="8" fill="#eef4ff" stroke="#2457a6"/>
+  <text x="625" y="70" text-anchor="middle" font-size="17" font-weight="bold">Uzel B (PCb)</text>
+  <text x="625" y="95" text-anchor="middle" font-size="14">b.lab.test · 192.168.56.11</text>
+  <text x="625" y="120" text-anchor="middle" font-size="13">volaný, ext. 100</text>
+  <text x="625" y="142" text-anchor="middle" font-size="13">5061 = TLS 1.2</text>
+  <text x="625" y="164" text-anchor="middle" font-size="13">5062 = TLS 1.3</text>
+  <line x1="250" y1="90" x2="510" y2="90" stroke="#1d2a3a" stroke-width="2" marker-end="url(#ar)"/>
+  <text x="380" y="80" text-anchor="middle" font-size="13">SIP/TLS (TCP 5061 / 5062)</text>
+  <line x1="250" y1="145" x2="510" y2="145" stroke="#1f7a3f" stroke-width="2" marker-end="url(#ar)" marker-start="url(#al)"/>
+  <text x="380" y="135" text-anchor="middle" font-size="13">SRTP/SRTCP (UDP 10000–20000)</text>
+  <text x="380" y="215" text-anchor="middle" font-size="12" fill="#5b6066">VirtualBox host-only 192.168.56.0/24, bez výchozí brány</text>
+  <defs>
+    <marker id="ar" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0 L10,5 L0,10 z" fill="#1d2a3a"/></marker>
+    <marker id="al" viewBox="0 0 10 10" refX="1" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M10,0 L0,5 L10,10 z" fill="#1f7a3f"/></marker>
+  </defs>
+</svg>
+<table>
+  <thead><tr><th>Součást</th><th>Verze / nastavení</th></tr></thead>
+  <tbody>
+    <tr><td>Hypervizor</td><td>VirtualBox 7.2 na Windows 11; adaptér 1 NAT (instalace balíčků), adaptér 2 host-only (měření)</td></tr>
+    <tr><td>OS</td><td>2× Ubuntu Server 24.04, jádro 6.8.0-151</td></tr>
+    <tr><td>Asterisk</td><td>22.12.0 ze zdrojů, sestaven s <code>-DENABLE_SRTP_AES_GCM</code></td></tr>
+    <tr><td>Kryptografie</td><td>OpenSSL 3.0.13, libsrtp2 2.5.0</td></tr>
+    <tr><td>G.729</td><td>bcg729 1.1.2 + asterisk-g72x (<code>codec_g729.so</code>)</td></tr>
+    <tr><td>Analýza</td><td>tcpdump na A, Wireshark / tshark 4.6 na hostiteli</td></tr>
+  </tbody>
+</table>
+<p>
+  Zdroj zvuku je aplikace <code>Milliwatt()</code> (tón 1004 Hz) na obou stranách. Hovor tak má v obou směrech
+  stálý tok paketů bez potlačení ticha (VAD), a 60 s limit (<code>TIMEOUT(absolute)=60</code>) dává pro každý běh stejnou délku.
+</p>
+
+<!-- ============================================================ -->
+<h2 id="konfigurace">5. Konfigurace (podrobný popis)</h2>
+
+<h3>5.1 Certifikáty</h3>
+<p>
+  Vlastní certifikační autorita <code>Lab CA</code> (RSA 4096) a certifikát pro každý uzel (RSA 2048, SHA-256).
+  Jméno v <code>subjectAltName</code> musí odpovídat adrese v <code>contact=</code>, jinak A při <code>verify_server=yes</code> spojení odmítne.
+</p>
+<pre><code>openssl genrsa -out ca.key 4096
+openssl req -x509 -new -key ca.key -sha256 -days 365 -subj "/CN=Lab CA" -out ca.crt
+openssl genrsa -out b.key 2048
+openssl req -new -key b.key -subj "/CN=b.lab.test" -out b.csr
+echo "subjectAltName=DNS:b.lab.test" &gt; b.ext
+openssl x509 -req -in b.csr -CA ca.crt -CAkey ca.key -CAcreateserial \
+        -days 365 -sha256 -extfile b.ext -out b.crt
+openssl verify -CAfile ca.crt b.crt        # b.crt: OK</code></pre>
+<p>Soukromé klíče (<code>*.key</code>) nejsou v repozitáři, vylučuje je <code>.gitignore</code>.</p>
+
+<h3>5.2 Uzel B: <code>pjsip.conf</code> (příjem)</h3>
+<p>Dva transporty, každý s jedinou povolenou verzí TLS. Verze se tak volí portem, na který A volá.</p>
+<pre><code>[transport-tls12]
+type=transport
+protocol=tls
+bind=0.0.0.0:5061
+cert_file=/etc/asterisk/keys/b.crt
+priv_key_file=/etc/asterisk/keys/b.key
+ca_list_file=/etc/asterisk/keys/ca.crt
+method=tlsv1_2
+
+[transport-tls13]
+type=transport
+protocol=tls
+bind=0.0.0.0:5062
+...
+method=tlsv1_3
+
+[from-a]
+type=endpoint
+context=from-a
+disallow=all
+allow=ulaw              ; G.729 varianty: allow=g729
+media_encryption=sdes
+;srtp_tag_32=yes        ; varianty se suite _32
+
+[from-a]
+type=identify
+endpoint=from-a
+match=192.168.56.10</code></pre>
+
+<h3>5.3 Uzel A: <code>pjsip.conf</code> (volání)</h3>
+<pre><code>[transport-tls13]
+type=transport
+protocol=tls
+bind=0.0.0.0:5062
+cert_file=/etc/asterisk/keys/a.crt
+priv_key_file=/etc/asterisk/keys/a.key
+ca_list_file=/etc/asterisk/keys/ca.crt
+method=tlsv1_3
+verify_server=yes
+
+[to-b-tls13]
+type=endpoint
+transport=transport-tls13
+context=internal
+disallow=all
+allow=ulaw
+media_encryption=sdes
+;srtp_tag_32=yes
+aors=to-b-tls13
+
+[to-b-tls13]
+type=aor
+contact=sip:b.lab.test:5062;transport=tls</code></pre>
+<p>Endpoint <code>to-b-tls12</code> je stejný, jen s <code>transport-tls12</code> a portem 5061.</p>
+
+<h3>5.4 Dialplan</h3>
+<pre><code>; B – příchozí hovor z A
+[from-a]
+exten =&gt; 100,1,NoOp(Prichozi test z A)
+ same =&gt; n,Answer()
+ same =&gt; n,Set(TIMEOUT(absolute)=60)
+ same =&gt; n,Milliwatt()
+ same =&gt; n,Hangup()
+
+; A – lokální strana originate
+[internal]
+exten =&gt; test,1,NoOp(Test volani)
+ same =&gt; n,Set(TIMEOUT(absolute)=60)
+ same =&gt; n,Milliwatt()
+ same =&gt; n,Hangup()</code></pre>
+<p>Hovor se spouští z CLI uzlu A:</p>
+<pre><code>channel originate PJSIP/100@to-b-tls13 extension test@internal</code></pre>
+
+<h3>5.5 Přepínání variant</h3>
+<p>Mění se vždy <strong>na obou uzlech</strong> stejně a potom se Asterisk na obou restartuje (<code>sudo systemctl restart asterisk</code>).</p>
+<table>
+  <thead><tr><th>Varianta</th><th><code>allow=</code></th><th><code>srtp_tag_32</code></th><th><code>media_encryption</code></th><th>Endpoint na A</th></tr></thead>
+  <tbody>
+    <tr class="demo"><td>V07 / V01</td><td>ulaw</td><td>zakomentováno</td><td>sdes</td><td>to-b-tls13 / to-b-tls12</td></tr>
+    <tr><td>V09</td><td>ulaw</td><td><code>srtp_tag_32=yes</code></td><td>sdes</td><td>to-b-tls13</td></tr>
+    <tr><td>V08</td><td>g729</td><td>zakomentováno</td><td>sdes</td><td>to-b-tls13</td></tr>
+    <tr><td>V10</td><td>g729</td><td><code>srtp_tag_32=yes</code></td><td>sdes</td><td>to-b-tls13</td></tr>
+    <tr><td>REF-711 / REF-729</td><td>ulaw / g729</td><td>–</td><td>no</td><td>to-b-tls13</td></tr>
+  </tbody>
+</table>
+<p>
+  Logování: do <code>logger.conf</code> přidán soubor <code>full</code> s úrovní <code>verbose,debug</code>,
+  za běhu <code>pjsip set logger on</code> (výpis SIP zpráv po dešifrování). CDR se zapisuje do <code>cdr-csv/Master.csv</code>.
+</p>
+
+<!-- ============================================================ -->
+<h2 id="tls">6. Ověření, že transport přijímá jen jednu verzi TLS</h2>
+<p>Z uzlu A byl každý port vyzkoušen klientem <code>openssl s_client</code> s vynucenou verzí:</p>
+<pre><code>openssl s_client -connect b.lab.test:5062 -tls1_3 -CAfile /etc/asterisk/keys/ca.crt
+openssl s_client -connect b.lab.test:5062 -tls1_2 -CAfile /etc/asterisk/keys/ca.crt</code></pre>
+<table>
+  <thead><tr><th>Port</th><th>Klient TLS 1.2</th><th>Klient TLS 1.3</th></tr></thead>
+  <tbody>
+    <tr><td>5061 (<code>tlsv1_2</code>)</td><td class="ok">OK, <code>ECDHE-RSA-AES256-GCM-SHA384</code></td><td>odmítnuto, alert 70 (protocol_version)</td></tr>
+    <tr><td>5062 (<code>tlsv1_3</code>)</td><td>odmítnuto, alert 70 (protocol_version)</td><td class="ok">OK, <code>TLS_AES_256_GCM_SHA384</code></td></tr>
+  </tbody>
+</table>
+<p>Asterisk 22.12 s OpenSSL 3.0.13 tedy drží na transportu právě jednu verzi. Starší problém ASTERISK-29017, kdy se volba verze neprojevovala, se v této verzi neprojevil.</p>
+
+<!-- ============================================================ -->
+<h2 id="postup">7. Postup měření</h2>
+<ol>
+  <li>Cílená změna <code>pjsip.conf</code> na A i B podle <a href="#konfigurace">tabulky 5.5</a>, restart Asterisku na obou.</li>
+  <li>Na A: <code>tcpdump -i enp0s8 -s 0 -w Vxx.pcap host 192.168.56.11</code> (zachytí TLS i RTP).</li>
+  <li>Hovor <code>channel originate …</code>, trvá 60 s.</li>
+  <li>Během hovoru <code>pjsip show channelstats</code> na A i B (po skončení hovoru už statistiky nejsou).</li>
+  <li>Po hovoru: výřez SIP zpráv z logu (<code>m=audio</code>, <code>a=crypto</code>, <code>a=rtpmap</code>) a řádek CDR.</li>
+  <li>Rozbor v tsharku / Wiresharku. Port TLS je potřeba přiřadit dekodéru (<em>Decode As</em> TCP 5061/5062 → TLS) a zapnout heuristiku <code>rtp_udp</code>.</li>
+</ol>
+<pre><code># verze a šifra ze ServerHello
+tshark -r V07.pcap -d tcp.port==5062,tls -Y "tls.handshake.type==2" \
+  -T fields -e tls.handshake.extensions.supported_version -e tls.handshake.ciphersuite
+# toky RTP, ztráty, jitter
+tshark -r V07.pcap -q --enable-heuristic rtp_udp -z rtp,streams
+# délky rámců jednoho směru
+tshark -r V07.pcap --enable-heuristic rtp_udp -Y "rtp &amp;&amp; ip.src==192.168.56.10" -T fields -e frame.len</code></pre>
+<p>
+  Všechny běhy proběhly stejnými příkazy podle návodu (<a href="https://github.com/StevennStevenson/voip_projekt_1/blob/master/docs/navod-rucni-mereni.md">navod-rucni-mereni.md</a>).
+  Doba handshaku byla změřena 5× pro každou verzi TLS, vždy po restartu obou uzlů, a uveden je medián.
+</p>
+
+<!-- ============================================================ -->
+<h2 id="vysledky">8. Výsledky</h2>
+
+<h3>8.1 Model velikosti rámce</h3>
+<p>Při <code>ptime=20</code> ms jde 50 paketů za sekundu v každém směru. Velikost rámce na L2 (bez preambule a FCS). Model předpokládá IPv4, Ethernet bez VLAN, RTP bez rozšíření hlavičky a CSRC a hovor bez potlačení ticha:</p>
+<pre><code>rámec = Ethernet 14 + IPv4 20 + UDP 8 + RTP 12 + payload + tag SRTP
+G.711:  14+20+8+12+160 = 214 B   → +10 B (_80) = 224 B,  +4 B (_32) = 218 B
+G.729:  14+20+8+12+20  =  74 B   → +10 B (_80) =  84 B,  +4 B (_32) =  78 B
+šířka pásma [kbit/s] = rámec × 8 × 50 / 1000   (V07: 224 × 400 = 89,6 kbit/s)</code></pre>
+
+<h3>8.2 Souhrnná tabulka</h3>
+<p>Všechny hovory: CDR <code>ANSWERED</code>, 60 s, <code>a=ptime:20</code>. Hodnoty jsou z tsharku nad uloženými pcap.</p>
+<table>
+  <thead>
+    <tr>
+      <th>Běh</th><th>TLS / šifra</th><th>SRTP suite (200 OK)</th><th>Kodek (PT)</th>
+      <th class="n">Rámec model [B]</th><th class="n">Rámec změřen [B]</th>
+      <th class="n">A→B model [kbit/s]</th><th class="n">A→B změřeno [kbit/s]</th>
+      <th class="n">Pakety A→B / B→A</th><th class="n">Ztráty</th><th class="n">Jitter střed. A→B / B→A [ms]</th>
+    </tr>
+  </thead>
+  <tbody>
+    <tr class="demo"><td><strong>V07</strong></td><td>1.3 / TLS_AES_256_GCM_SHA384</td><td><code>_80</code></td><td>G.711 (0)</td><td class="n">224</td><td class="n">224</td><td class="n">89,6</td><td class="n">89,63</td><td class="n">2999 / 2998</td><td class="n">0</td><td class="n">0,54 / 0,98</td></tr>
+    <tr><td>V01</td><td>1.2 / ECDHE-RSA-AES256-GCM-SHA384</td><td><code>_80</code></td><td>G.711 (0)</td><td class="n">224</td><td class="n">224</td><td class="n">89,6</td><td class="n">89,63</td><td class="n">2999 / 2975</td><td class="n">0</td><td class="n">0,57 / 2,19</td></tr>
+    <tr><td>REF-711</td><td>1.3 / TLS_AES_256_GCM_SHA384</td><td>bez (<code>RTP/AVP</code>)</td><td>G.711 (0)</td><td class="n">214</td><td class="n">214</td><td class="n">85,6</td><td class="n">85,63</td><td class="n">2999 / 2987</td><td class="n">0</td><td class="n">0,59 / 0,67</td></tr>
+    <tr><td>V09</td><td>1.3 / TLS_AES_256_GCM_SHA384</td><td><code>_32</code></td><td>G.711 (0)</td><td class="n">218</td><td class="n">218</td><td class="n">87,2</td><td class="n">87,23</td><td class="n">2999 / 2998</td><td class="n">0</td><td class="n">0,61 / 0,83</td></tr>
+    <tr><td>REF-729</td><td>1.3 / TLS_AES_256_GCM_SHA384</td><td>bez (<code>RTP/AVP</code>)</td><td>G.729 (18)</td><td class="n">74</td><td class="n">74</td><td class="n">29,6</td><td class="n">29,61</td><td class="n">2999 / 2985</td><td class="n">0</td><td class="n">0,55 / 0,66</td></tr>
+    <tr><td>V08</td><td>1.3 / TLS_AES_256_GCM_SHA384</td><td><code>_80</code></td><td>G.729 (18)</td><td class="n">84</td><td class="n">84</td><td class="n">33,6</td><td class="n">33,61</td><td class="n">2999 / 2999</td><td class="n">0</td><td class="n">0,73 / 0,94</td></tr>
+    <tr><td>V10</td><td>1.3 / TLS_AES_256_GCM_SHA384</td><td><code>_32</code></td><td>G.729 (18)</td><td class="n">78</td><td class="n">78</td><td class="n">31,2</td><td class="n">31,21</td><td class="n">2999 / 2983</td><td class="n">0</td><td class="n">0,62 / 0,80</td></tr>
+  </tbody>
+</table>
+<p>
+  Šířka pásma = součet délek rámců RTP jednoho směru × 8 / doba toku (≈ 59,96 s).
+  „Ztráty“ jsou mezery v pořadových číslech RTP. Jitter je podle RFC 3550, jak jej počítá Wireshark.
+  Všechny tři veličiny jsou orientační, viz <a href="#nem">omezení laboratoře</a>.
+</p>
+
+<h3>8.3 Režie SRTP</h3>
+<table>
+  <thead><tr><th>Kodek</th><th class="n">Bez SRTP</th><th class="n"><code>_32</code> (+4 B)</th><th class="n"><code>_80</code> (+10 B)</th></tr></thead>
+  <tbody>
+    <tr><td>G.711</td><td class="n">85,6 kbit/s</td><td class="n">87,2 kbit/s (+1,9 %)</td><td class="n">89,6 kbit/s (+4,7 %)</td></tr>
+    <tr><td>G.729</td><td class="n">29,6 kbit/s</td><td class="n">31,2 kbit/s (+5,4 %)</td><td class="n">33,6 kbit/s (+13,5 %)</td></tr>
+  </tbody>
+</table>
+<p>
+  Tag má pevnou délku, takže jeho relativní režie roste, čím menší je payload. U G.729 dělá <code>_80</code> téměř 3× větší
+  relativní přírůstek než u G.711. Šifrování AES-CM délku payloadu nemění, rozdíl je tedy přesně délka tagu. Procenta platí pro rámec Ethernet s IPv4. Na lince s jinou režií hlaviček (VLAN, VPN, PPP) se změní, absolutní rozdíl 4 nebo 10 B na paket zůstane.
+</p>
+
+<h3>8.4 Doba TLS handshaku (V07 vs. V01)</h3>
+<p>Měřeno od ClientHello (A) po první záznam Application Data od A, tj. odeslání INVITE. 5 běhů, každý po restartu obou uzlů.</p>
+<table>
+  <thead><tr><th>Verze</th><th class="n">Běh 1</th><th class="n">2</th><th class="n">3</th><th class="n">4</th><th class="n">5</th><th class="n">Medián [ms]</th><th class="n">ClientHello → ServerHello, medián [ms]</th></tr></thead>
+  <tbody>
+    <tr class="demo"><td>TLS 1.3 (V07)</td><td class="n">9,95</td><td class="n">7,67</td><td class="n">13,69</td><td class="n">13,49</td><td class="n">9,93</td><td class="n"><strong>9,95</strong></td><td class="n">6,05</td></tr>
+    <tr><td>TLS 1.2 (V01)</td><td class="n">12,60</td><td class="n">12,97</td><td class="n">12,73</td><td class="n">21,35</td><td class="n">16,76</td><td class="n"><strong>12,97</strong></td><td class="n">6,58</td></tr>
+  </tbody>
+</table>
+<p>
+  TLS 1.3 byl v mediánu o ~3 ms rychlejší. Jeden ušetřený round-trip to ale vysvětluje jen částečně: RTT mezi A a B
+  (SYN → SYN/ACK v týchž záchytech) bylo 0,75–1,8 ms, tedy asi 1 ms. Zbytek rozdílu připisujeme zpracování na uzlech:
+  v obou verzích server žádá certifikát klienta (klient posílá v handshaku ~2,9 kB, viz 8.5). U TLS 1.2 ale klient po svém letu
+  (Certificate, ClientKeyExchange, CertificateVerify, ChangeCipherSpec, Finished) ještě čeká na ChangeCipherSpec a Finished serveru,
+  kdežto u TLS 1.3 posílá INVITE hned za svým Finished. Samotný úsek ClientHello → ServerHello (~6 ms) je o řád delší než RTT,
+  takže ho určuje hlavně výpočet ve VM, ne síť.
+  Rozsahy obou verzí se překrývají (7,7–13,7 ms vs. 12,6–21,3 ms) a měření je jen 5 na verzi, rozdíl proto považujeme za orientační.
+  Úspora round-tripu by se výrazněji projevila na lince s velkým RTT (WAN). U trunku se TLS spojení navíc drží otevřené, takže
+  se handshake neopakuje u každého hovoru.
+</p>
+
+<h3>8.5 Režie signalizace (TLS)</h3>
+<p>Velikosti z TCP payloadu v záchytech <code>captures/handshake/</code> (5 běhů na verzi, ve všech stejné) a z celých hovorů V07 a V01.</p>
+<table>
+  <thead><tr><th>Veličina</th><th class="n">TLS 1.3 (V07)</th><th class="n">TLS 1.2 (V01)</th></tr></thead>
+  <tbody>
+    <tr><td>Handshake celkem (ClientHello → poslední záznam handshaku)</td><td class="n">5 961 B</td><td class="n">5 802 B</td></tr>
+    <tr><td>&nbsp;&nbsp;z toho klient / server</td><td class="n">2 978 / 2 983 B</td><td class="n">2 915 / 2 887 B</td></tr>
+    <tr><td>TLS záznam s INVITE</td><td class="n">1 124–1 127 B</td><td class="n">1 131–1 134 B</td></tr>
+    <tr><td>Režie jednoho záznamu podle RFC (hlavička + nonce + tag + typ)</td><td class="n">5 + 0 + 16 + 1 = 22 B</td><td class="n">5 + 8 + 16 + 0 = 29 B</td></tr>
+    <tr><td>Signalizace za celý hovor vč. handshaku (oba směry)</td><td class="n">≈ 11,8 kB</td><td class="n">≈ 11,2 kB</td></tr>
+  </tbody>
+</table>
+<p>
+  Handshake tvoří hlavně certifikáty (oba uzly se prokazují certifikátem s klíčem RSA 2048), proto mají obě verze podobnou velikost.
+  Na jednu SIP zprávu přidá TLS 1.3 s AES-256-GCM 22 B a TLS 1.2 s AES-256-GCM 29 B, protože TLS 1.2 přenáší 8B explicitní nonce (RFC 5288).
+  Ve srovnání s médii je signalizace malá: hovor V07 přenesl ≈ 1,34 MB RTP (oba směry) a ≈ 11,8 kB signalizace, tedy pod 1 %.
+  Handshake se navíc platí jen při navázání TLS spojení, ne u každého hovoru.
+</p>
+
+<h3>8.6 Celková režie hlavní varianty V07</h3>
+<table>
+  <thead><tr><th>Složka jednoho paketu (20 ms)</th><th class="n">Bajty</th><th class="n">kbit/s na směr</th><th class="n">Podíl</th></tr></thead>
+  <tbody>
+    <tr><td>Hlas G.711 (payload)</td><td class="n">160</td><td class="n">64,0</td><td class="n">71,4 %</td></tr>
+    <tr><td>Hlavička RTP</td><td class="n">12</td><td class="n">4,8</td><td class="n">5,4 %</td></tr>
+    <tr><td>Tag SRTP <code>_80</code></td><td class="n">10</td><td class="n">4,0</td><td class="n">4,5 %</td></tr>
+    <tr><td>UDP + IPv4</td><td class="n">28</td><td class="n">11,2</td><td class="n">12,5 %</td></tr>
+    <tr><td>Ethernet (bez preambule a FCS)</td><td class="n">14</td><td class="n">5,6</td><td class="n">6,3 %</td></tr>
+    <tr><td><strong>Celkem (model / změřeno)</strong></td><td class="n"><strong>224</strong></td><td class="n"><strong>89,6 / 89,63</strong></td><td class="n">100 %</td></tr>
+  </tbody>
+</table>
+<p>
+  Proti čistému kodeku (64 kbit/s) je tok V07 na L2 o 40 % větší. Samotné zabezpečení médií (tag SRTP) z toho dělá 4 kbit/s,
+  tedy 4,7 % proti stejnému hovoru bez SRTP (REF-711). Zabezpečení signalizace (TLS 1.3) přidá jednorázově ≈ 6 kB handshaku
+  a 22 B na každou SIP zprávu. Na fyzické lince Ethernet je každý rámec ještě o 24 B delší (preambule, FCS, mezera mezi rámci), tj. 99,2 kbit/s.
+</p>
+
+<h3>8.7 Co se mění a co ne</h3>
+<ul>
+  <li><strong>Verze TLS</strong> (V01 vs. V07) nemění média vůbec: rámce 224 B, stejná suite, stejná šířka pásma. Mění se jen handshake a viditelnost certifikátu.</li>
+  <li><strong>Suite SRTP</strong> mění velikost každého paketu o délku tagu (0 / 4 / 10 B).</li>
+  <li>Z měřených parametrů mění šířku pásma nejvíc <strong>kodek</strong>: G.729 s <code>_80</code> potřebuje 33,6 kbit/s, G.711 s <code>_80</code> 89,6 kbit/s.</li>
+</ul>
+
+<!-- ============================================================ -->
+<h2 id="v07">9. Důkazy k hlavní variantě V07</h2>
+
+<h3 id="video">9.0 Demo video</h3>
+<p>Záznam celé ukázky V07: konfigurace, ověření verze TLS, živý hovor a rozbor záchytu ve Wiresharku. Slouží jako záloha pro případ, že by živá ukázka selhala.</p>
+<video controls preload="metadata" style="width:100%; max-width:900px; border:1px solid var(--line); border-radius:4px; background:#000">
+  <source src="video/demo-V07.mp4" type="video/mp4">
+  Prohlížeč nepodporuje přehrávání videa, <a href="video/demo-V07.mp4">stáhněte soubor MP4</a>.
+</video>
+
+<h3>9.1 Signalizace: TLS 1.3</h3>
+<p>V ServerHello z portu 5062 je rozšíření <code>supported_versions</code> = <code>0x0304</code> (TLS 1.3) a šifra <code>0x1302</code> = <code>TLS_AES_256_GCM_SHA384</code>. U V01 (port 5061) rozšíření chybí a šifra je <code>0xC030</code> = <code>ECDHE-RSA-AES256-GCM-SHA384</code>.</p>
+<div class="grid2">
+  <figure><img src="img/supported_versions.png" alt="Wireshark: rozšíření supported_versions TLS 1.3 (0x0304)"><figcaption>Rozšíření <code>supported_versions</code>, TLS 1.3 (0x0304), V07.pcap.</figcaption></figure>
+  <figure><img src="img/cipher_suite.png" alt="Wireshark: vyjednaná cipher suite"><figcaption>Vyjednaná šifra v ServerHello.</figcaption></figure>
+  <figure><img src="img/tls_handshake.png" alt="Wireshark: průběh TLS handshaku"><figcaption>Handshake TLS 1.3: po ServerHello už jen šifrované záznamy (certifikát není čitelný), CCS = middlebox compatibility.</figcaption></figure>
+  <figure><img src="img/doba_handshaku.png" alt="Wireshark: měření doby handshaku"><figcaption>Měření doby handshaku ve Wiresharku.</figcaption></figure>
+</div>
+
+<h3>9.2 SIP je na síti nečitelný</h3>
+<p>Filtr <code>sip</code> nad celým záchytem nevrátí žádný paket (tshark: 0 ve všech sedmi bězích). Bez klíčů TLS relace je obsah SIP vidět jen v logu Asterisku (po dešifrování).</p>
+<div class="grid2">
+  <figure><img src="img/sip_prazdny.png" alt="Wireshark: filtr sip nevrací nic"><figcaption>Filtr <code>sip</code>: prázdný výsledek.</figcaption></figure>
+  <figure><img src="img/sip_je_necitelny.png" alt="Wireshark: obsah TLS záznamu je nečitelný"><figcaption>Payload TLS záznamu je šifrovaný.</figcaption></figure>
+</div>
+
+<h3>9.3 Vyjednání SRTP v SDP (výřez logu B, <code>V07_sip_B.log</code>)</h3>
+<pre><code>INVITE sip:100@b.lab.test:5062 SIP/2.0
+m=audio 14166 RTP/SAVP 0 101
+a=crypto:1 AES_CM_128_HMAC_SHA1_80 inline:f1AQ8FTMhC…
+a=crypto:2 AEAD_AES_128_GCM inline:j3bETAV+5o…
+a=rtpmap:0 PCMU/8000
+a=ptime:20
+SIP/2.0 200 OK
+m=audio 14392 RTP/SAVP 0 101
+a=crypto:1 AES_CM_128_HMAC_SHA1_80 inline:7wT0Ej1e2J…
+a=rtpmap:0 PCMU/8000
+a=ptime:20</code></pre>
+<p>
+  A nabízí dvě sady, B přijímá první (<code>_80</code>). Klíč v <code>inline:</code> je na této stránce zkrácen.
+  V souboru v repozitáři je celý: jde o jednorázové klíče z laboratoře a zároveň o názorný důkaz,
+  že SDES bez TLS by klíč média vyzradil komukoli, kdo vidí signalizaci.
+</p>
+
+<h3>9.4 Média: SRTP, 224 B</h3>
+<div class="grid2">
+  <figure><img src="img/rtp_frame_length.png" alt="Wireshark: Frame Length 224 bytes"><figcaption>Rámec RTP: 224 B (= 214 B + 10 B tag).</figcaption></figure>
+  <figure><img src="img/rtp_payload.png" alt="Wireshark: RTP payload 170 B"><figcaption>„Payload“ RTP ve Wiresharku = 160 B G.711 + 10 B tag.</figcaption></figure>
+  <figure><img src="img/udp_payload.png" alt="Wireshark: UDP payload"><figcaption>UDP délka 190 B = 12 B hlavička RTP + 160 B + 10 B tag + 8 B UDP.</figcaption></figure>
+  <figure><img src="img/rtp_player_sum.png" alt="Wireshark: RTP Player přehrává šum"><figcaption>RTP Player: místo tónu 1004 Hz je slyšet jen šum, payload je zašifrovaný.</figcaption></figure>
+</div>
+<figure><img src="img/rtp_streams.png" alt="Wireshark: RTP Streams V07"><figcaption>RTP Streams V07: 2999 / 2998 paketů, 0 ztrát, střední jitter 0,54 / 0,98 ms.</figcaption></figure>
+<div class="grid2">
+  <figure><img src="img/rtp_analysis_smer_ab.png" alt="RTP Stream Analysis směr A→B"><figcaption>RTP Stream Analysis, směr A→B.</figcaption></figure>
+  <figure><img src="img/rtp_analysis_smer_ba.png" alt="RTP Stream Analysis směr B→A"><figcaption>RTP Stream Analysis, směr B→A.</figcaption></figure>
+  <figure><img src="img/rtp_stream_analysis_graf.png" alt="Graf jitteru"><figcaption>Graf jitteru a odchylek mezi pakety.</figcaption></figure>
+  <figure><img src="img/conversations1.png" alt="Conversations UDP"><figcaption>Statistics → Conversations → UDP (bajty a doba toku).</figcaption></figure>
+</div>
+<figure><img src="img/conversations2.png" alt="Conversations detail"><figcaption>Conversations: podklad pro výpočet kbit/s.</figcaption></figure>
+
+<h3>9.5 CDR a statistiky za běhu</h3>
+<pre><code># V07_cdr_A.csv (zalomeno)
+"","","test","internal",""""" &lt;&gt;","PJSIP/to-b-tls13-00000000","","Milliwatt","",
+"2026-12-04 19:52:13","2026-12-04 19:52:13","2026-12-04 19:53:13",60,60,"ANSWERED","DOCUMENTATION","1796413933.0",""
+
+# V07_channelstats_B.txt (pjsip show channelstats na B, během hovoru)
+                                             ...........Receive......... .........Transmit..........
+ BridgeId ChannelId ........ UpTime.. Codec.   Count    Lost Pct  Jitter   Count    Lost Pct  Jitter RTT....
+          from-a-00000000    00:00:59 ulaw     2945       0    0   0.001   2943       0    0   0.001   0.003</code></pre>
+
+<!-- ============================================================ -->
+<h2 id="zjisteni">10. Zjištění a omezení</h2>
+
+<h3 id="gcm">10.1 GCM (V05, V06, V11, V12) nejde v sestavě Asterisk ↔ Asterisk upřednostnit konfigurací</h3>
+<p>
+  Asterisk je sestaven s podporou AES-GCM a v SDP ji opravdu nabízí, ale ve všech našich bězích až jako <code>a=crypto:2</code>
+  za sadou AES-CM (<code>_80</code> nebo <code>_32</code>). Uzel B (také Asterisk) ve všech bězích vybral první nabídku, takže výsledkem bylo vždy AES-CM.
+  V nápovědě <code>res_pjsip</code> Asterisku 22.12 jsme volbu, která by AES-CM vypnula, nenašli. GCM by tedy pravděpodobně vyžadovalo úpravu zdrojového kódu
+  (pořadí nebo omezení nabídky v <code>res_srtp</code>), nebo protistranu, která sama nabídne jen GCM. Tento případ jsme neověřovali.
+  V rámci projektu je to uvedeno jako zjištění a nebylo měřeno. Podle modelu (neověřeno) by rámec G.711 měl 214 + 16 = 230 B (92,0 kbit/s).
+</p>
+
+<h3>10.2 SRTCP u <code>_32</code></h3>
+<p>
+  Pakety RTCP (11 za hovor, každých ~5 s) mají ve všech bězích stejnou velikost: bez SRTP 142 B, s <code>_80</code> 156 B
+  (+4 B E-flag a index SRTCP, +10 B tag), s <code>_32</code> 150 B. Z rozdílu 6 B plyne, že Asterisk/libsrtp používá
+  zkrácený 32bitový tag i pro SRTCP, nejen pro SRTP. Pozorováno v Asterisku 22.12 s libsrtp 2.5.0, u jiných implementací se to může lišit.
+</p>
+
+<h3>10.3 Jeden větší paket na konci hovoru</h3>
+<p>
+  V šesti ze sedmi záznamů (kromě V01) je jeden nebo dva pakety o 28 B delší (např. 252 B u V07). Nejde o RTP, ale o ICMP
+  <em>Destination Unreachable / Port Unreachable</em> (typ 3, kód 3), které obsahuje poslední paket RTP.
+  Vzniká tak, že jedna strana už zavřela port a druhá ještě poslala poslední paket (20 B IP + 8 B ICMP navíc).
+  Do výpočtů nejsou zahrnuty.
+</p>
+
+<h3 id="nem">10.4 Omezení laboratoře: Hyper-V / NEM</h3>
+<p>
+  VirtualBox na hostiteli s aktivní integritou paměti (VBS) běží přes Hyper-V v režimu NEM. Projevuje se to na směru B→A:
+  místo 3000 paketů za 60 s jich B v některých bězích poslal 2975–2999, maximální mezera mezi pakety dosáhla až 92 ms
+  a střední jitter až 2,2 ms. Pořadová čísla RTP přitom souvislá jsou (0 ztrát). Pakety se tedy neztratily v síti,
+  B je vůbec neodeslal. Za pravděpodobnou příčinu považujeme plánování vCPU ve virtualizaci, přímo jsme to ale neověřovali. Pro velikosti rámců a šířku pásma to nevadí, absolutní hodnoty jitteru a doby handshaku je ale třeba brát jako orientační. Bez zátěže a na virtuální síti neříkají nic o chování na reálné WAN.
+</p>
+
+<!-- ============================================================ -->
+<h2 id="nazor">11. Vlastní názor a možný přínos</h2>
+<p>
+  Volba parametrů podle nás závisí především na tom, co podporuje protistrana (operátor, SBC, druhá ústředna),
+  a teprve potom na dostupné šířce pásma. Níže uvádíme, k čemu jsme došli, a u každého závěru i podmínky, za kterých platí.
+</p>
+<p>
+  <strong>Verze TLS.</strong> TLS 1.3 bychom preferovali, pokud jej protistrana podporuje. Šifruje certifikát před pasivním odposlechem
+  (jméno serveru v SNI a IP adresy ale zůstávají viditelné), forward secrecy a AEAD šifry má povinně a ušetří jeden round-trip při navazování spojení.
+  Média verze TLS neovlivňuje (V01 a V07 mají shodné pakety). Správně nastavený TLS 1.2 (jen ECDHE a AEAD šifry, jako v naší laboratoři) je ale
+  podle RFC 9325 stále bezpečný, takže přechod z něj není nutně bezpečnostní problém. Úspora round-tripu se projeví hlavně na linkách s velkým RTT;
+  v naší laboratoři (RTT ≈ 1 ms) byl naměřený rozdíl v řádu jednotek milisekund a v šumu virtualizace. U trunku se TLS spojení navíc navazuje
+  zřídka, ne pro každý hovor.
+</p>
+<p>
+  <strong>SRTP suite.</strong> Volba <code>_80</code> vs. <code>_32</code> je kompromis mezi pravděpodobností úspěšného podvržení paketu (tag 80 vs. 32 bitů)
+  a šířkou pásma. Rozdíl mezi nimi je u obou kodeků 2,4 kbit/s na směr (L2 Ethernet). Relativně je to u G.711 asi 2,8 %, u G.729 asi 7,7 %.
+  U jednoho hovoru je to zanedbatelné, u trunku se to ale násobí počtem hovorů: při 100 souběžných hovorech jde o 240 kbit/s na směr.
+  <code>_32</code> bychom proto zvážili tam, kde je pásmo drahé nebo omezené a hovorů je mnoho, jinak bychom zůstali u <code>_80</code>.
+  Čísla platí pro IPv4 a Ethernet. Na jiné lince (VLAN, VPN, PPP) se mění režie hlaviček, rozdíl daný tagem ale zůstává stejný.
+</p>
+<p>
+  <strong>AES-GCM</strong> spojuje šifrování a ověření integrity (AEAD) a je výkonný tam, kde má procesor hardwarovou akceleraci AES.
+  Platí se za to větším tagem (16 B, tedy paket o 6 B větší než u <code>_80</code>) a citlivostí na opakované použití nonce, což ale řeší knihovna SRTP.
+  V naší sestavě (Asterisk 22.12 ↔ Asterisk 22.12) Asterisk jako nabízející strana uvádí GCM až na druhém místě a konfigurací to změnit nejde.
+  Neověřovali jsme, jak se Asterisk chová, když GCM jako jedinou sadu nabídne protistrana.
+</p>
+<p>
+  <strong>SDES</strong> považujeme za nejslabší místo architektury. Klíč médií je v signalizaci a TLS chrání jen jednotlivé úseky
+  (hop-by-hop), takže klíč vidí každý SIP prvek, který TLS ukončuje (proxy, SBC), a kdokoli s přístupem k jeho logům.
+  V našich logech jsou klíče <code>inline:</code> vidět proto, že jsme pro měření zapnuli <code>pjsip set logger on</code>.
+  DTLS-SRTP tento problém odstraňuje, jeho podpora na SIP trunzích je ale zatím menší než u SDES.
+</p>
+<p><strong>Přínos projektu:</strong></p>
+<ul>
+  <li>Reprodukovatelná laboratoř: konfigurace a postup jsou v repozitáři. Varianty V01–V04 a V07–V10 se přepínají změnou tří řádků v <code>pjsip.conf</code> na obou uzlech a restartem.</li>
+  <li>Ověřený model velikosti rámce: všech 7 běhů (6 různých velikostí rámce) odpovídá výpočtu na bajt přesně. Model platí pro IPv4, Ethernet bez VLAN, RTP bez rozšíření hlavičky a <code>ptime</code> 20 ms. Velikost je bez preambule a FCS, na fyzické lince zabírá každý rámec o 24 B víc (preambule 8 B, FCS 4 B, mezera mezi rámci 12 B) (V07: 99,2 kbit/s místo 89,6).</li>
+  <li>Měřením ověřená zjištění pro Asterisk 22.12 s libsrtp 2.5.0: GCM nejde jako nabízející strana upřednostnit a SRTCP používá při <code>_32</code> také 32bitový tag. K tomu návod, jak v záchytu rozpoznat TLS 1.3 (Decode As, <code>supported_versions</code>).</li>
+</ul>
+
+<!-- ============================================================ -->
+<h2 id="zaver">12. Závěr</h2>
+<p>
+  Mezi dvěma ústřednami Asterisk 22.12 jsme sestavili trunk se šifrovanou signalizací (TLS 1.2 nebo 1.3 podle portu)
+  a šifrovanými médii (SRTP se SDES). Sedm měřených běhů v laboratoři (VirtualBox, host-only síť) ukázalo:
+</p>
+<ul>
+  <li>Každý transport přijme jen nastavenou verzi TLS, jinou verzi odmítne alertem 70. Ověřeno pro Asterisk 22.12 s OpenSSL 3.0.13.</li>
+  <li>Obsah SIP zpráv není v záchytu čitelný. Payload RTP je šifrovaný a nejde přehrát. Hlavička RTP (SSRC, pořadové číslo, timestamp, payload type) a velikost a časování paketů ale zůstávají viditelné, takže pozorovatel pozná kodek a délku hovoru.</li>
+  <li>Velikost rámce odpovídá modelu přesně: 214 / 218 / 224 B pro G.711 a 74 / 78 / 84 B pro G.729 (IPv4, Ethernet, <code>ptime</code> 20 ms).</li>
+  <li>Verze TLS média nemění. Medián doby handshaku byl u TLS 1.3 9,95 ms a u TLS 1.2 12,97 ms, jde však o 5 měření na verzi s překrývajícími se rozsahy, tedy jen o orientační údaj.</li>
+  <li>V sestavě Asterisk ↔ Asterisk nejde sadu AES-GCM upřednostnit konfigurací, protože Asterisk ji nabízí až jako druhou.</li>
+</ul>
+<p>
+  Hlavní varianta <strong>V07 (TLS 1.3, <code>AES_CM_128_HMAC_SHA1_80</code>, G.711)</strong> naměřila 89,63 kbit/s na směr na L2 (model 89,6 kbit/s).
+  V nezatížené host-only síti ve VirtualBoxu proběhla bez ztrát a se středním jitterem pod 1 ms. Ztráty a jitter na reálné WAN by byly jiné.
+  Tuto variantu předvádíme živě i ve videu.
+</p>
+
+<!-- ============================================================ -->
+<h2 id="dukazy">13. Důkazový balíček</h2>
+<table>
+  <thead><tr><th>Co</th><th>Odkaz</th></tr></thead>
+  <tbody>
+    <tr><td>Git repozitář (historie commitů)</td><td><a href="https://github.com/StevennStevenson/voip_projekt_1">github.com/StevennStevenson/voip_projekt_1</a></td></tr>
+    <tr><td>Konfigurace A a B</td><td><a href="https://github.com/StevennStevenson/voip_projekt_1/tree/master/configs">configs/</a></td></tr>
+    <tr><td>Capture V07 (pcap)</td><td><a href="https://github.com/StevennStevenson/voip_projekt_1/raw/master/captures/V07/V07.pcap">V07.pcap</a></td></tr>
+    <tr><td>Výřez logu SIP (V07)</td><td><a href="https://github.com/StevennStevenson/voip_projekt_1/blob/master/captures/V07/V07_sip_B.log">V07_sip_B.log</a>, <a href="https://github.com/StevennStevenson/voip_projekt_1/blob/master/captures/V07/V07_sip_A.log">V07_sip_A.log</a></td></tr>
+    <tr><td>Export CDR (V07)</td><td><a href="https://github.com/StevennStevenson/voip_projekt_1/blob/master/captures/V07/V07_cdr_A.csv">V07_cdr_A.csv</a>, <a href="https://github.com/StevennStevenson/voip_projekt_1/blob/master/captures/V07/V07_cdr_B.csv">V07_cdr_B.csv</a></td></tr>
+    <tr><td>Statistiky RTP za běhu</td><td><a href="https://github.com/StevennStevenson/voip_projekt_1/blob/master/captures/V07/V07_channelstats_A.txt">A</a>, <a href="https://github.com/StevennStevenson/voip_projekt_1/blob/master/captures/V07/V07_channelstats_B.txt">B</a></td></tr>
+    <tr><td>Ostatní běhy (V01, V08, V09, V10, REF)</td><td><a href="https://github.com/StevennStevenson/voip_projekt_1/tree/master/captures">captures/</a> (stejná struktura souborů)</td></tr>
+    <tr><td>Handshake 5× TLS 1.3 + 5× TLS 1.2</td><td><a href="https://github.com/StevennStevenson/voip_projekt_1/tree/master/captures/handshake">captures/handshake/</a></td></tr>
+    <tr><td>Tabulka šířky pásma</td><td><a href="#vysledky">kap. 8.2 a 8.3</a></td></tr>
+    <tr><td>Postup měření</td><td><a href="https://github.com/StevennStevenson/voip_projekt_1/blob/master/docs/navod-rucni-mereni.md">navod-rucni-mereni.md</a></td></tr>
+    <tr><td>Demo video (2–3 min)</td><td><a href="#video">přehrávač v kap. 9.0</a>, <a href="video/demo-V07.mp4">demo-V07.mp4</a></td></tr>
+  </tbody>
+</table>
+
+<!-- ============================================================ -->
+<h2 id="reference">14. Reference</h2>
+<ol class="refs">
+  <li>RFC 3261 – SIP: Session Initiation Protocol. <a href="https://www.rfc-editor.org/rfc/rfc3261">rfc-editor.org/rfc/rfc3261</a></li>
+  <li>RFC 3550 – RTP: A Transport Protocol for Real-Time Applications. <a href="https://www.rfc-editor.org/rfc/rfc3550">rfc-editor.org/rfc/rfc3550</a></li>
+  <li>RFC 3551 – RTP Profile for Audio and Video Conferences. <a href="https://www.rfc-editor.org/rfc/rfc3551">rfc-editor.org/rfc/rfc3551</a></li>
+  <li>RFC 3711 – The Secure Real-time Transport Protocol (SRTP). <a href="https://www.rfc-editor.org/rfc/rfc3711">rfc-editor.org/rfc/rfc3711</a></li>
+  <li>RFC 4568 – SDP Security Descriptions for Media Streams (SDES). <a href="https://www.rfc-editor.org/rfc/rfc4568">rfc-editor.org/rfc/rfc4568</a></li>
+  <li>RFC 5246 – The TLS Protocol Version 1.2. <a href="https://www.rfc-editor.org/rfc/rfc5246">rfc-editor.org/rfc/rfc5246</a></li>
+  <li>RFC 5764 – DTLS Extension to Establish Keys for SRTP. <a href="https://www.rfc-editor.org/rfc/rfc5764">rfc-editor.org/rfc/rfc5764</a></li>
+  <li>RFC 7714 – AES-GCM Authenticated Encryption in SRTP. <a href="https://www.rfc-editor.org/rfc/rfc7714">rfc-editor.org/rfc/rfc7714</a></li>
+  <li>RFC 8446 – The TLS Protocol Version 1.3 (nahrazeno RFC 9846). <a href="https://www.rfc-editor.org/rfc/rfc8446">rfc-editor.org/rfc/rfc8446</a></li>
+  <li>RFC 8827 – WebRTC Security Architecture. <a href="https://www.rfc-editor.org/rfc/rfc8827">rfc-editor.org/rfc/rfc8827</a></li>
+  <li>RFC 8996 – Deprecating TLS 1.0 and TLS 1.1. <a href="https://www.rfc-editor.org/rfc/rfc8996">rfc-editor.org/rfc/rfc8996</a></li>
+  <li>RFC 9325 – Recommendations for Secure Use of TLS and DTLS (BCP 195). <a href="https://www.rfc-editor.org/rfc/rfc9325">rfc-editor.org/rfc/rfc9325</a></li>
+  <li>ITU-T G.711 – Pulse code modulation of voice frequencies. <a href="https://www.itu.int/rec/T-REC-G.711">itu.int/rec/T-REC-G.711</a></li>
+  <li>ITU-T G.729 – Coding of speech at 8 kbit/s using CS-ACELP. <a href="https://www.itu.int/rec/T-REC-G.729">itu.int/rec/T-REC-G.729</a></li>
+  <li>Asterisk Documentation – Secure Calling Tutorial. <a href="https://docs.asterisk.org/Deployment/Secure-Calling/Secure-Calling-Tutorial/">docs.asterisk.org</a></li>
+  <li>Asterisk Documentation – res_pjsip configuration. <a href="https://docs.asterisk.org/Latest_API/API_Documentation/Module_Configuration/res_pjsip/">docs.asterisk.org</a></li>
+  <li>ASTERISK-26190 – AES-256 a AES-GCM v SRTP. <a href="https://issues-archive.asterisk.org/ASTERISK-26190">issues-archive.asterisk.org</a></li>
+  <li>ASTERISK-29017 – volba verze TLS v res_pjsip. <a href="https://lists.digium.com/pipermail/asterisk-bugs/2020-August/203655.html">lists.digium.com</a></li>
+  <li>PJSIP – SRTP guide. <a href="https://docs.pjsip.org/en/latest/specific-guides/security/srtp.html">docs.pjsip.org</a></li>
+  <li>bcg729 / asterisk-g72x – open-source G.729 pro Asterisk. <a href="http://asterisk.hosting.lv/">asterisk.hosting.lv</a></li>
+  <li>Wireshark Wiki – TLS. <a href="https://wiki.wireshark.org/TLS">wiki.wireshark.org/TLS</a></li>
+  <li>Wireshark User's Guide – RTP analysis. <a href="https://www.wireshark.org/docs/wsug_html_chunked/ChTelRTPAnalysis.html">wireshark.org/docs</a></li>
+</ol>
+
+</main>
+</div>
+
+<footer>Asterisk trunk s TLS a SRTP · školní projekt · data naměřena 4. 12. 2026 v laboratoři VirtualBox</footer>
+<div id="lightbox" role="dialog" aria-modal="true" aria-label="Zvětšený obrázek">
+  <img alt=""><p></p>
+</div>
+<script>
+  // Kliknutí na screenshot ho zvětší, kliknutí kamkoli nebo Esc zavře
+  (function () {
+    var box = document.getElementById('lightbox');
+    var big = box.querySelector('img'), cap = box.querySelector('p');
+    document.querySelectorAll('figure img').forEach(function (img) {
+      img.title = 'Kliknutím zvětšit';
+      img.addEventListener('click', function () {
+        big.src = img.src; big.alt = img.alt;
+        var fc = img.closest('figure').querySelector('figcaption');
+        cap.textContent = fc ? fc.textContent : '';
+        box.classList.add('open');
+      });
+    });
+    function close() { box.classList.remove('open'); big.src = ''; }
+    box.addEventListener('click', close);
+    document.addEventListener('keydown', function (e) { if (e.key === 'Escape') close(); });
+  })();
+</script>
+</body>
+</html>
